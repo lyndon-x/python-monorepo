@@ -1,0 +1,25 @@
+.vscode/launch.json
+  s_fce3d38468cd1c::t_f746f969aeb533 11
+  s_fce3d38468cd1c::t_90d83d301743d7 26
+  s_fce3d38468cd1c::t_ecd3869348a286 1-10,12-25,27-40,42-50
+  s_fce3d38468cd1c::t_11a2cb42b84a07 41
+README.md
+  s_fce3d38468cd1c::t_d95f564f27553f 76-77
+  s_fce3d38468cd1c::t_774707ccb83dfa 28-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8bbaff25bbc69af8317bd4111cbead2913d9988",
+  "prompts": {},
+  "sessions": {
+    "s_fce3d38468cd1c": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "a668c29a-d276-41d4-a427-cc74b8678db4",
+        "model": "grok-4.7"
+      },
+      "human_author": "Lyndon <xianzhiwu@trip.com>"
+    }
+  }
+}
