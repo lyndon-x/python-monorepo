@@ -1,1 +1,81 @@
-# python-monorepo
+# @lyndon/python-monorepo
+
+Agent 运行时：提交任务后，循环按目标选择并调用工具，写回步骤和结果。任务写入 `data/runs.db`，服务重启后仍能查到，未完成的 queued 任务会继续跑。
+
+## 🚀 快速开始
+
+需要已安装 [uv](https://docs.astral.sh/uv/) 和 Make。Python 版本由 `.python-version` 固定为 3.14，成员包要求 `>=3.13`。
+
+```bash
+make sync
+make check
+make serve
+```
+
+服务在 `http://127.0.0.1:8000`。`POST /runs` 提交 `{ "goal": "..." }`，空白或超过 2000 字的目标返回 422。`AgentLoop` 跑完后，`GET /runs/{id}` 能看到 `steps` 和 `result`。`GET /runs` 按提交顺序列出任务。循环停止时 `GET /health` 返回 503。
+
+内置工具：
+
+| 工具           | 何时选用                                       | 作用                                                               |
+| -------------- | ---------------------------------------------- | ------------------------------------------------------------------ |
+| `current_time` | 目标含「几点」「时间」「now」「current time」  | 返回当前 UTC 时间                                                  |
+| `word_count`   | 目标含「字数」「字符数」「word count」「统计」 | 有引号时统计引号内文本，否则统计整段目标；含空白按词数，否则按字数 |
+| `calculate`    | 目标含「计算」「calculate」，或本身是算式      | 计算 `+ - * / % **` 和括号                                         |
+| `echo`         | 以上都不命中                                   | 原样返回目标文本                                                   |
+
+同一目标可以连续调用多个工具。例如「现在几点，并统计「hello world」的字数」会先取时间，再统计字数。任务状态只从 `queued` 到 `running`，再进入 `completed` 或 `failed`。同一任务重复投递不会覆盖已有结果。
+
+## ⌨️ 命令
+
+在仓库根目录执行 `make` 可列出全部目标。
+
+| 命令                | 作用                                           |
+| ------------------- | ---------------------------------------------- |
+| `make sync`         | 安装全部 workspace 成员和开发依赖              |
+| `make lock`         | 更新全仓共用的 `uv.lock`                       |
+| `make lint`         | 用 ruff 检查代码                               |
+| `make format`       | 用 ruff 格式化代码                             |
+| `make format-check` | 检查代码是否已按 ruff 格式化                   |
+| `make test`         | 运行全部成员的测试                             |
+| `make check`        | 先 lint 和格式检查，再测试                     |
+| `make serve`        | 启动 web-service，监听 `http://127.0.0.1:8000` |
+| `make build`        | 构建 `shared` 和 `agents` 的 sdist 和 wheel    |
+| `make publish`      | 把 `shared` 和 `agents` 发布到云效私人 PyPI    |
+| `make clean`        | 删除字节码和工具缓存                           |
+
+也可以直接用 uv：
+
+```bash
+uv sync --all-packages
+uv run --all-packages pytest
+uv run --package web-service serve
+```
+
+## 📂 目录结构
+
+```
+.
+├── apps/web-service/    HTTP 服务，提交任务并查询步骤和结果
+├── packages/shared/     任务、步骤、事件总线和 SQLite 存储
+├── packages/agents/     工具、规划和 AgentLoop
+├── pyproject.toml     workspace 根配置
+├── uv.lock            全仓共用锁文件
+├── Makefile           常用命令入口
+└── .python-version    固定为 3.14
+```
+
+根项目是虚拟 workspace（`package = false`），成员匹配 `packages/*` 与 `apps/*`。新增包时把目录放进这两个路径之一即可。运行后生成的 `data/` 不进入版本控制。
+
+## 🚢 发布
+
+库包是 `shared` 和 `agents`，当前版本分别是 `0.2.0` 和 `0.2.1`。`web-service` 是应用，不发布。私人仓库地址配在根 `pyproject.toml` 的 `packages-pypi`。复制 `.env.example` 为 `.env`，填入仓库指南里的用户名和密码后执行：
+
+```bash
+make publish
+```
+
+`.env` 和 `.pypirc` 不会进入版本控制。
+
+## 📄 开源协议
+
+[MIT](./LICENSE) © Lyndon

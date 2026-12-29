@@ -1,0 +1,13 @@
+[project]
+name = "web-service"
+version = "0.1.0"
+description = "提交和查询 Agent 任务的 HTTP 服务"
+requires-python = ">=3.13"
+dependencies = ["agents", "shared", "fastapi>=0.115", "uvicorn>=0.32"]
+
+[project.scripts]
+serve = "web_service.app:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
