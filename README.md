@@ -25,6 +25,18 @@ make serve
 
 同一目标可以连续调用多个工具。例如「现在几点，并统计「hello world」的字数」会先取时间，再统计字数。任务状态只从 `queued` 到 `running`，再进入 `completed` 或 `failed`。同一任务重复投递不会覆盖已有结果。
 
+## 🐞 调试
+
+先执行 `make sync`，确认存在 `.venv/bin/python`。用 Cursor 或 VS Code 打开仓库根目录，安装 Python 扩展。在源码行号旁打断点，打开「运行和调试」，选择配置后启动：
+
+| 配置 | 作用 |
+| ---- | ---- |
+| `web-service` | 以调试方式启动 HTTP 服务，监听 `http://127.0.0.1:8000` |
+| `pytest: 当前文件` | 调试当前打开的测试文件 |
+| `pytest: 全部` | 调试全部测试 |
+
+调试 `web-service` 时，可在 `apps/web-service/src/web_service/app.py` 的请求处理函数，或 `packages/agents/src/agents/loop.py`、`packages/agents/src/agents/planner.py` 里打断点，再向 `POST /runs` 提交任务。
+
 ## ⌨️ 命令
 
 在仓库根目录执行 `make` 可列出全部目标。
@@ -61,7 +73,8 @@ uv run --package web-service serve
 ├── pyproject.toml     workspace 根配置
 ├── uv.lock            全仓共用锁文件
 ├── Makefile           常用命令入口
-└── .python-version    固定为 3.14
+├── .python-version    固定为 3.14
+└── .vscode/launch.json  Cursor / VS Code 调试配置
 ```
 
 根项目是虚拟 workspace（`package = false`），成员匹配 `packages/*` 与 `apps/*`。新增包时把目录放进这两个路径之一即可。运行后生成的 `data/` 不进入版本控制。
