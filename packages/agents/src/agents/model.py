@@ -54,6 +54,9 @@ class RuleModel:
         available_tools: Mapping[str, Tool],
     ) -> ModelDecision:
         del available_tools
+        failed = next((item for item in observations if item.error), None)
+        if failed is not None:
+            raise RuntimeError(failed.error)
         actions = plan_actions(goal)
         if len(observations) < len(actions):
             action = actions[len(observations)]

@@ -1,9 +1,9 @@
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 import pytest
-from agents.model import ModelDecision
+from agents.model import ModelDecision, Observation
 from agents.planner import PlannedAction
 from agents.tools import Tool
 
@@ -337,6 +337,83 @@ def test_run_fails_when_plan_exceeds_max_steps(
         await loop.stop()
         assert failed is not None
         assert failed.error == "run exceeded max steps"
+
+    asyncio.run(scenario())
+
+
+def test_model_recovers_after_tool_error(store: RunStore) -> None:
+    class RecoverModel:
+        name = "recover"
+
+        def decide(
+            self,
+            goal: str,
+            observations: Sequence[Observation],
+            available_tools: Mapping[str, Tool],
+        ) -> ModelDecision:
+            del goal, available_tools
+            if not observations:
+                return ModelDecision(tool_name="echo", tool_input="hi")
+            last = observations[-1]
+            assert last.error == "tool down"
+            return ModelDecision(answer="recovered")
+
+    async def scenario() -> None:
+        bus = EventBus()
+
+        def boom(tool_input: str) -> str:
+            raise RuntimeError("tool down")
+
+        loop = AgentLoop(
+            bus,
+            store,
+            available_tools={"echo": Tool(name="echo", description="boom", run=boom)},
+            model=RecoverModel(),
+        )
+        await loop.start()
+        run = await store.create("随便说一句")
+        await bus.publish(Event(kind=RUN_SUBMITTED, payload={"run_id": run.id}))
+        await _wait_for_status(store, run.id, RunStatus.COMPLETED)
+        completed = await store.get(run.id)
+        await loop.stop()
+        assert completed is not None
+        assert completed.result == "recovered"
+        tool_steps = [step for step in completed.steps if step.kind == "tool"]
+        assert len(tool_steps) == 1
+        assert tool_steps[0].error == "tool down"
+
+    asyncio.run(scenario())
+
+
+def test_model_recovers_after_unknown_tool(store: RunStore) -> None:
+    class SwitchModel:
+        name = "switch"
+
+        def decide(
+            self,
+            goal: str,
+            observations: Sequence[Observation],
+            available_tools: Mapping[str, Tool],
+        ) -> ModelDecision:
+            del goal, available_tools
+            if not observations:
+                return ModelDecision(tool_name="missing", tool_input="")
+            last = observations[-1]
+            assert last.error == "unknown tool: missing"
+            return ModelDecision(answer="switched")
+
+    async def scenario() -> None:
+        bus = EventBus()
+        loop = AgentLoop(bus, store, model=SwitchModel())
+        await loop.start()
+        run = await store.create("随便说一句")
+        await bus.publish(Event(kind=RUN_SUBMITTED, payload={"run_id": run.id}))
+        await _wait_for_status(store, run.id, RunStatus.COMPLETED)
+        completed = await store.get(run.id)
+        await loop.stop()
+        assert completed is not None
+        assert completed.result == "switched"
+        assert completed.steps[1].error == "unknown tool: missing"
 
     asyncio.run(scenario())
 

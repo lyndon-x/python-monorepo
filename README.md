@@ -43,14 +43,14 @@ curl -sS http://127.0.0.1:8000/runs/<id>
 
 1. `POST /runs` 写入任务并发出 `run.submitted`
 2. `AgentLoop` 询问模型：调用工具，或给出最终回答
-3. 工具结果写进步骤，再交回模型，直到结束或超过 8 步
+3. 工具结果或失败写入步骤，再交回模型，直到结束或超过 8 步。规则模型无法从失败恢复时，任务记为 `failed`
 4. 任务状态从 `queued` 到 `running`，再进入 `completed` 或 `failed`
 
 服务重启后仍能查到已写入的任务；未完成的 queued 任务会继续跑。同一任务重复投递不会覆盖已有结果。
 
 ## ⚙️ 配置
 
-配置写在 `.env`，字段与 `.env.example` 一致。`make serve` 会读取这份文件。
+配置写在 `.env`，字段与 `.env.example` 一致。`make serve` 和 `uv run --package web_service serve` 都会读取这份文件。已经设置的环境变量保持原值。
 
 | 变量 | 作用 |
 | ---- | ---- |
@@ -94,8 +94,9 @@ curl -sS http://127.0.0.1:8000/runs/<id>
 | `make lint` | 用 ruff 检查代码 |
 | `make format` | 用 ruff 格式化代码 |
 | `make format-check` | 检查代码是否已按 ruff 格式化 |
+| `make typecheck` | 用 pyright 和 basedpyright 做严格类型检查 |
 | `make test` | 运行全部成员的测试 |
-| `make check` | 先 lint 和格式检查，再测试 |
+| `make check` | 先 lint、格式和类型检查，再测试 |
 | `make serve` | 启动 web_service，监听 `http://127.0.0.1:8000` |
 | `make build` | 构建 `shared` 和 `agents` 的 sdist 和 wheel |
 | `make publish` | 把 `shared` 和 `agents` 发布到云效私人 PyPI |

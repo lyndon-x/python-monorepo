@@ -44,6 +44,23 @@ def test_rule_model_calls_planned_tools_then_answers() -> None:
     assert done.answer == "36"
 
 
+def test_rule_model_raises_when_a_tool_failed() -> None:
+    model = RuleModel()
+    with pytest.raises(RuntimeError, match="tool down"):
+        model.decide(
+            "随便说一句",
+            (
+                Observation(
+                    tool_name="echo",
+                    tool_input="hi",
+                    output=None,
+                    error="tool down",
+                ),
+            ),
+            default_tools(),
+        )
+
+
 def test_rule_model_keeps_multi_tool_order() -> None:
     model = RuleModel()
     goal = "现在几点，并统计「hello world」的字数"

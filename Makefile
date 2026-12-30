@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help sync lock lint format format-check test check serve build publish clean
+.PHONY: help sync lock lint format format-check typecheck test check serve build publish clean
 
 help: ## 列出可用目标
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -21,10 +21,14 @@ format: ## 用 ruff 格式化代码
 format-check: ## 检查代码是否已按 ruff 格式化
 	uv run ruff format --check .
 
+typecheck: ## 用 pyright 和 basedpyright 做严格类型检查
+	uv run --with pyright pyright
+	uv run --with basedpyright basedpyright --level warning
+
 test: ## 运行全部成员的测试
 	uv run --all-packages pytest
 
-check: lint format-check test ## 先 lint 和格式检查，再测试
+check: lint format-check typecheck test ## 先 lint、格式和类型检查，再测试
 
 serve: ## 启动 web_service，监听 http://127.0.0.1:8000
 	@set -a; [ ! -f .env ] || . ./.env; set +a; uv run --package web_service serve
