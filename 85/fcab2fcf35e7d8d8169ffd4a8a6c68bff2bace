@@ -1,0 +1,50 @@
+apps/web-service/src/web_service/app.py
+  s_26c8e32232bac5::t_7fafdb713c1866 121,127,140,146-147,155,161
+  s_26c8e32232bac5::t_f508c3f98e3446 112-120,122-126,128-139,141-145,148-154,156-160,162-166,190
+  s_26c8e32232bac5::t_b6b5c5413652ca 8
+  s_26c8e32232bac5::t_94836c8750e183 57-84
+  s_26c8e32232bac5::t_3f08210cac4c46 195-196
+Makefile
+  s_26c8e32232bac5::t_00a9fbd21fb673 24-27,31
+  s_26c8e32232bac5::t_b98f5e1d955d7b 3
+README.md
+  s_26c8e32232bac5::t_7cee82ae98db57 97,99
+  s_26c8e32232bac5::t_015f88f2d81bbc 46
+  s_26c8e32232bac5::t_a66ebcb9e49804 53
+packages/agents/tests/test_model.py
+  s_26c8e32232bac5::t_b3d6cbfd98acbe 47-63
+packages/agents/src/agents/loop.py
+  s_26c8e32232bac5::t_baccf2661c0fbd 150-170
+  s_26c8e32232bac5::t_9a5a22d555a71b 127
+  s_26c8e32232bac5::t_858e71d61a6ef8 116-124,128-131,133
+packages/agents/tests/test_loop.py
+  s_26c8e32232bac5::t_913316a21f84c9 344-350,353-394,397-420
+  s_26c8e32232bac5::t_a166e9b5d82cc1 351-352
+  s_26c8e32232bac5::t_8921e1405ab20c 2
+  s_26c8e32232bac5::t_48833d8837cfc2 6
+  s_26c8e32232bac5::t_8e5f5f8c297282 395-396
+apps/web-service/tests/test_app.py
+  s_26c8e32232bac5::t_457a43f21dd909 8,10
+  s_26c8e32232bac5::t_78a12385288785 2
+  s_26c8e32232bac5::t_b0e4415312344b 181
+  s_26c8e32232bac5::t_c9c254a1d630ad 170-178,182,185-186,191,194-195,199-203
+  s_26c8e32232bac5::t_45ba59e1b6b98c 204-205
+packages/agents/src/agents/model.py
+  s_26c8e32232bac5::t_313789502ac34c 57-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "85fcab2fcf35e7d8d8169ffd4a8a6c68bff2bace",
+  "prompts": {},
+  "sessions": {
+    "s_26c8e32232bac5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "81d976d0-caa7-4237-bfcc-2991626dafdf",
+        "model": "grok-4.7"
+      },
+      "human_author": "Lyndon <xianzhiwu@trip.com>"
+    }
+  }
+}
