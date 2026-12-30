@@ -1,6 +1,6 @@
 [project]
 name = "shared"
-version = "0.2.0"
+version = "0.2.1"
 description = "Agent 任务记录、步骤、事件总线和 SQLite 存储"
 requires-python = ">=3.13"
 dependencies = []

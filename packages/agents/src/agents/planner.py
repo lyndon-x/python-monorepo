@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from agents import tools
+from agents.tools import CALCULATE, CURRENT_TIME, ECHO, WORD_COUNT
 
 TIME_HINTS = ("几点", "时间", "now", "current time")
 COUNT_HINTS = ("字数", "字符数", "word count", "统计")
@@ -26,23 +26,23 @@ def plan_actions(goal: str) -> list[PlannedAction]:
     folded = text.casefold()
     actions: list[PlannedAction] = []
     if _contains(folded, TIME_HINTS):
-        actions.append(PlannedAction(tool_name=tools.CURRENT_TIME, tool_input=text))
+        actions.append(PlannedAction(tool_name=CURRENT_TIME, tool_input=text))
     if _contains(folded, COUNT_HINTS):
         actions.append(
             PlannedAction(
-                tool_name=tools.WORD_COUNT, tool_input=_extract_quoted(text) or text
+                tool_name=WORD_COUNT, tool_input=_extract_quoted(text) or text
             )
         )
     if _contains(folded, CALC_HINTS) or _looks_like_expression(text):
         actions.append(
             PlannedAction(
-                tool_name=tools.CALCULATE,
+                tool_name=CALCULATE,
                 tool_input=_extract_expression(text) or text,
             )
         )
     if actions:
         return actions
-    return [PlannedAction(tool_name=tools.ECHO, tool_input=text)]
+    return [PlannedAction(tool_name=ECHO, tool_input=text)]
 
 
 def _contains(text: str, hints: tuple[str, ...]) -> bool:

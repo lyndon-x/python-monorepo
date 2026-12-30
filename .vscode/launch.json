@@ -14,7 +14,8 @@
       "justMyCode": false,
       "env": {
         "PYTHONUNBUFFERED": "1"
-      }
+      },
+      "envFile": "${workspaceFolder}/.env"
     },
     {
       "name": "pytest: 当前文件",

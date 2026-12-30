@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from agents.model import ModelDecision
 from agents.planner import PlannedAction
 from agents.tools import Tool
 
@@ -15,6 +16,10 @@ def store(tmp_path: Path) -> Iterator[RunStore]:
     run_store = RunStore(tmp_path / "runs.db")
     yield run_store
     run_store.close()
+
+
+def _repeat_echo(goal: str, count: int) -> list[PlannedAction]:
+    return [PlannedAction(tool_name="echo", tool_input=goal)] * count
 
 
 async def _wait_for_status(store: RunStore, run_id: str, status: RunStatus) -> None:
@@ -292,10 +297,11 @@ def test_run_completes_when_plan_reaches_max_steps(
     async def scenario() -> None:
         bus = EventBus()
         loop = AgentLoop(bus, store)
-        monkeypatch.setattr(
-            "agents.loop.planner.plan_actions",
-            lambda goal: [PlannedAction(tool_name="echo", tool_input=goal)] * 8,
-        )
+
+        def plan_eight(goal: str) -> list[PlannedAction]:
+            return _repeat_echo(goal, 8)
+
+        monkeypatch.setattr("agents.model.plan_actions", plan_eight)
         await loop.start()
         run = await store.create("随便说一句")
         await bus.publish(Event(kind=RUN_SUBMITTED, payload={"run_id": run.id}))
@@ -318,10 +324,11 @@ def test_run_fails_when_plan_exceeds_max_steps(
     async def scenario() -> None:
         bus = EventBus()
         loop = AgentLoop(bus, store)
-        monkeypatch.setattr(
-            "agents.loop.planner.plan_actions",
-            lambda goal: [PlannedAction(tool_name="echo", tool_input=goal)] * 9,
-        )
+
+        def plan_nine(goal: str) -> list[PlannedAction]:
+            return _repeat_echo(goal, 9)
+
+        monkeypatch.setattr("agents.model.plan_actions", plan_nine)
         await loop.start()
         run = await store.create("随便说一句")
         await bus.publish(Event(kind=RUN_SUBMITTED, payload={"run_id": run.id}))
@@ -346,5 +353,63 @@ def test_unknown_tool_marks_run_failed(store: RunStore) -> None:
         await loop.stop()
         assert failed is not None
         assert failed.error == "unknown tool: echo"
+
+    asyncio.run(scenario())
+
+
+def test_custom_model_can_answer_without_tools(store: RunStore) -> None:
+    class DirectModel:
+        name = "direct"
+
+        def decide(
+            self,
+            goal: str,
+            observations: object,
+            available_tools: object,
+        ) -> ModelDecision:
+            del observations, available_tools
+            return ModelDecision(answer=goal)
+
+    async def scenario() -> None:
+        bus = EventBus()
+        loop = AgentLoop(bus, store, model=DirectModel())
+        await loop.start()
+        run = await store.create("直接回答")
+        await bus.publish(Event(kind=RUN_SUBMITTED, payload={"run_id": run.id}))
+        await _wait_for_status(store, run.id, RunStatus.COMPLETED)
+        completed = await store.get(run.id)
+        await loop.stop()
+        assert completed is not None
+        assert completed.result == "直接回答"
+        assert [step.kind for step in completed.steps] == ["result"]
+        assert loop.model_name == "direct"
+
+    asyncio.run(scenario())
+
+
+def test_empty_model_decision_marks_run_failed(store: RunStore) -> None:
+    class EmptyModel:
+        name = "empty"
+
+        def decide(
+            self,
+            goal: str,
+            observations: object,
+            available_tools: object,
+        ) -> ModelDecision:
+            del goal, observations, available_tools
+            return ModelDecision()
+
+    async def scenario() -> None:
+        bus = EventBus()
+        loop = AgentLoop(bus, store, model=EmptyModel())
+        await loop.start()
+        run = await store.create("随便说一句")
+        await bus.publish(Event(kind=RUN_SUBMITTED, payload={"run_id": run.id}))
+        await _wait_for_status(store, run.id, RunStatus.FAILED)
+        failed = await store.get(run.id)
+        await loop.stop()
+        assert failed is not None
+        assert failed.error == "model returned empty decision"
 
     asyncio.run(scenario())

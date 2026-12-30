@@ -1,7 +1,7 @@
 [project]
 name = "python-monorepo"
 version = "0.1.0"
-description = "Agent 运行时：提交任务后循环调用工具，写回步骤和结果"
+description = "AI Agent：提交目标后由模型选工具，循环执行并写回步骤和结果"
 requires-python = ">=3.13"
 dependencies = []
 
@@ -34,6 +34,7 @@ testpaths = ["packages", "apps"]
 
 [tool.pyright]
 pythonVersion = "3.14"
+typeCheckingMode = "strict"
 venvPath = "."
 venv = ".venv"
 extraPaths = [

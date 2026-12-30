@@ -1,7 +1,7 @@
 [project]
 name = "agents"
-version = "0.2.1"
-description = "按任务目标选择工具并循环执行的 Agent"
+version = "0.3.0"
+description = "按任务目标询问模型、调用工具并写回结果的 Agent"
 requires-python = ">=3.13"
 dependencies = ["shared"]
 

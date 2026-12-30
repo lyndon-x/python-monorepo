@@ -1,10 +1,9 @@
 import asyncio
+from collections.abc import Mapping
 
-from shared.bus import EventBus
-from shared.events import Event
-
-from agents import planner, tools
-from shared import events, runs
+from agents.model import Model, Observation, RuleModel
+from agents.tools import Tool, default_tools
+from shared import RUN_SUBMITTED, Event, EventBus, RunStatus, RunStore
 
 MAX_STEPS = 8
 
@@ -13,20 +12,30 @@ class AgentLoop:
     def __init__(
         self,
         bus: EventBus,
-        store: runs.RunStore,
-        available_tools: dict[str, tools.Tool] | None = None,
+        store: RunStore,
+        available_tools: Mapping[str, Tool] | None = None,
+        model: Model | None = None,
     ) -> None:
         self._bus = bus
         self._store = store
         self._tools = (
-            available_tools if available_tools is not None else tools.default_tools()
+            dict(available_tools) if available_tools is not None else default_tools()
         )
+        self._model = model if model is not None else RuleModel()
         self._worker: asyncio.Task[None] | None = None
         self._current_run_id: str | None = None
 
     @property
     def is_running(self) -> bool:
         return self._worker is not None and not self._worker.done()
+
+    @property
+    def model_name(self) -> str:
+        return self._model.name
+
+    @property
+    def tools(self) -> dict[str, Tool]:
+        return dict(self._tools)
 
     async def start(self) -> None:
         if self.is_running:
@@ -46,13 +55,13 @@ class AgentLoop:
         await self._fail_current_run("cancelled")
 
     async def _recover_unfinished_runs(self) -> None:
-        interrupted = await self._store.list_by_status(runs.RunStatus.RUNNING)
+        interrupted = await self._store.list_by_status(RunStatus.RUNNING)
         for record in interrupted:
             await self._store.mark_failed(record.id, error="interrupted")
-        queued = await self._store.list_by_status(runs.RunStatus.QUEUED)
+        queued = await self._store.list_by_status(RunStatus.QUEUED)
         for record in queued:
             await self._bus.publish(
-                Event(kind=events.RUN_SUBMITTED, payload={"run_id": record.id})
+                Event(kind=RUN_SUBMITTED, payload={"run_id": record.id})
             )
 
     async def _run_forever(self) -> None:
@@ -61,16 +70,16 @@ class AgentLoop:
             await self._execute_run(event)
 
     async def _execute_run(self, event: Event) -> None:
-        if event.kind != events.RUN_SUBMITTED:
+        if event.kind != RUN_SUBMITTED:
             return
         run_id = event.payload["run_id"]
         record = await self._store.get(run_id)
-        if record is None or record.status != runs.RunStatus.QUEUED:
+        if record is None or record.status != RunStatus.QUEUED:
             return
         self._current_run_id = run_id
         try:
             await self._store.mark_running(run_id)
-            result = await self._invoke_planned_tools(record.goal, run_id)
+            result = await self._run_agent(record.goal, run_id)
             await self._store.mark_completed(run_id, result=result)
         except asyncio.CancelledError:
             await self._fail_current_run("cancelled")
@@ -80,49 +89,64 @@ class AgentLoop:
         finally:
             self._current_run_id = None
 
-    async def _invoke_planned_tools(self, goal: str, run_id: str) -> str:
-        actions = planner.plan_actions(goal)
-        await self._store.append_step(
-            run_id,
-            kind="plan",
-            output=", ".join(action.tool_name for action in actions),
-        )
-        outputs: list[str] = []
-        for action in actions:
-            if len(outputs) >= MAX_STEPS:
+    async def _run_agent(self, goal: str, run_id: str) -> str:
+        observations: list[Observation] = []
+        while True:
+            decision = await asyncio.to_thread(
+                self._model.decide, goal, tuple(observations), self._tools
+            )
+            if decision.is_final:
+                answer = decision.answer or ""
+                await self._store.append_step(run_id, kind="result", output=answer)
+                return answer
+            if len(observations) >= MAX_STEPS:
                 raise RuntimeError("run exceeded max steps")
-            tool = self._tools.get(action.tool_name)
+            tool_name = decision.tool_name
+            tool_input = decision.tool_input or ""
+            if not tool_name:
+                raise RuntimeError("model returned empty decision")
+            await self._store.append_step(
+                run_id,
+                kind="model",
+                tool_name=tool_name,
+                tool_input=tool_input,
+            )
+            tool = self._tools.get(tool_name)
             if tool is None:
-                raise RuntimeError(f"unknown tool: {action.tool_name}")
+                raise RuntimeError(f"unknown tool: {tool_name}")
             try:
-                output = tool.run(action.tool_input)
+                output = await asyncio.to_thread(tool.run, tool_input)
             except Exception as exc:
                 await self._store.append_step(
                     run_id,
                     kind="tool",
-                    tool_name=action.tool_name,
-                    tool_input=action.tool_input,
+                    tool_name=tool_name,
+                    tool_input=tool_input,
                     error=str(exc),
                 )
                 raise
             await self._store.append_step(
                 run_id,
                 kind="tool",
-                tool_name=action.tool_name,
-                tool_input=action.tool_input,
+                tool_name=tool_name,
+                tool_input=tool_input,
                 output=output,
             )
-            outputs.append(output)
-        result = "\n".join(outputs)
-        await self._store.append_step(run_id, kind="result", output=result)
-        return result
+            observations.append(
+                Observation(
+                    tool_name=tool_name,
+                    tool_input=tool_input,
+                    output=output,
+                    error=None,
+                )
+            )
 
     async def _fail_current_run(self, error: str) -> None:
         run_id = self._current_run_id
         if run_id is None:
             return
         record = await self._store.get(run_id)
-        if record is None or record.status != runs.RunStatus.RUNNING:
+        if record is None or record.status != RunStatus.RUNNING:
             self._current_run_id = None
             return
         await self._store.mark_failed(run_id, error=error)

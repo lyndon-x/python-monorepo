@@ -1,0 +1,33 @@
+{
+  // 保存时自动格式化
+  "editor.formatOnSave": true,
+  // 粘贴时自动格式化
+  "editor.formatOnPaste": true,
+  // 输入时自动格式化
+  "editor.formatOnType": true,
+  // 默认格式化程序设置为 Prettier
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  // 为不同文件类型指定格式化程序
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[markdown]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  // Python
+  "[python]": {
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  },
+  "code-runner.executorMap": {
+    "python": "uv run python -u"
+  },
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestArgs": ["packages", "apps"]
+}

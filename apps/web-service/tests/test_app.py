@@ -1,10 +1,11 @@
 import asyncio
 import time
 from pathlib import Path
+from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
-from web_service.app import create_app, main
+from web_service.app import create_app, main, resolve_db_path
 
 from shared import RunStore
 
@@ -25,10 +26,38 @@ def _wait_completed(client: TestClient, run_id: str) -> dict[str, object]:
     raise AssertionError("run was not completed")
 
 
-def _tool_names(completed: dict[str, object]) -> list[object]:
+def _tool_names(completed: dict[str, object]) -> list[str]:
     steps = completed["steps"]
-    assert isinstance(steps, list)
-    return [step["tool_name"] for step in steps if step["kind"] == "tool"]
+    assert type(steps) is list
+    names: list[str] = []
+    for step in cast(list[object], steps):
+        assert type(step) is dict
+        record = cast(dict[str, object], step)
+        if record.get("kind") == "tool":
+            tool_name = record.get("tool_name")
+            assert isinstance(tool_name, str)
+            names.append(tool_name)
+    return names
+
+
+def test_index_and_tools_describe_the_service(db_path: Path) -> None:
+    with TestClient(create_app(db_path)) as client:
+        index = client.get("/")
+        tools = client.get("/tools")
+        assert index.status_code == 200
+        assert index.json() == {
+            "service": "web-service",
+            "docs": "/docs",
+            "submit": "POST /runs",
+            "model": "rule",
+        }
+        assert tools.status_code == 200
+        assert [item["name"] for item in tools.json()] == [
+            "current_time",
+            "word_count",
+            "calculate",
+            "echo",
+        ]
 
 
 def test_health_reports_running_loop(db_path: Path) -> None:
@@ -151,3 +180,23 @@ def test_main_starts_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
         "host": "127.0.0.1",
         "port": 8000,
     }
+
+
+def test_resolve_db_path_prefers_explicit_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("RUNS_DB_PATH", "from-env.db")
+    assert resolve_db_path("explicit.db") == Path("explicit.db")
+    assert resolve_db_path() == Path("from-env.db")
+
+
+def test_create_app_reads_db_path_from_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_path = tmp_path / "from-env.db"
+    monkeypatch.setenv("RUNS_DB_PATH", str(db_path))
+    with TestClient(create_app()) as client:
+        created = client.post("/runs", json={"goal": "计算 1 + 1"})
+        completed = _wait_completed(client, created.json()["id"])
+        assert completed["result"] == "2"
+    assert db_path.exists()

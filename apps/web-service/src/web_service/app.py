@@ -1,17 +1,15 @@
 import asyncio
-from collections.abc import AsyncIterator
+import os
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from agents.loop import AgentLoop
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
-from shared.bus import EventBus
-from shared.events import Event
-from shared.runs import RunRecord, RunStore
 
-from shared import events, runs
+from agents import AgentLoop, Model, default_model
+from shared import RUN_SUBMITTED, Event, EventBus, RunRecord, RunStore, require_text
 
 DEFAULT_DB_PATH = Path("data/runs.db")
 MAX_GOAL_LENGTH = 2000
@@ -23,7 +21,7 @@ class CreateRunRequest(BaseModel):
     @field_validator("goal")
     @classmethod
     def goal_must_have_content(cls, value: str, info: ValidationInfo) -> str:
-        return runs.require_text(value, info.field_name or "goal")
+        return require_text(value, info.field_name or "goal")
 
 
 class RunStepResponse(BaseModel):
@@ -42,6 +40,24 @@ class RunResponse(BaseModel):
     result: str | None
     error: str | None
     steps: list[RunStepResponse]
+
+
+class ToolResponse(BaseModel):
+    name: str
+    description: str
+
+
+class ServiceResponse(BaseModel):
+    service: str
+    docs: str
+    submit: str
+    model: str
+
+
+def resolve_db_path(db_path: str | Path | None = None) -> Path:
+    if db_path is not None:
+        return Path(db_path)
+    return Path(os.environ.get("RUNS_DB_PATH", DEFAULT_DB_PATH))
 
 
 def _to_response(record: RunRecord) -> RunResponse:
@@ -65,12 +81,18 @@ def _to_response(record: RunRecord) -> RunResponse:
     )
 
 
-def create_app(db_path: str | Path = DEFAULT_DB_PATH) -> FastAPI:
+def create_app(
+    db_path: str | Path | None = None,
+    model: Model | None = None,
+) -> FastAPI:
+    resolved_db_path = resolve_db_path(db_path)
+    resolved_model = model if model is not None else default_model()
+
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         bus = EventBus()
-        store = await asyncio.to_thread(RunStore, db_path)
-        agent_loop = AgentLoop(bus, store)
+        store = await asyncio.to_thread(RunStore, resolved_db_path)
+        agent_loop = AgentLoop(bus, store, model=resolved_model)
         await agent_loop.start()
         app.state.bus = bus
         app.state.store = store
@@ -83,7 +105,14 @@ def create_app(db_path: str | Path = DEFAULT_DB_PATH) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
 
-    @app.get("/health")
+    async def index() -> ServiceResponse:
+        return ServiceResponse(
+            service="web-service",
+            docs="/docs",
+            submit="POST /runs",
+            model=app.state.agent_loop.model_name,
+        )
+
     async def health() -> dict[str, str | bool]:
         loop_running = app.state.agent_loop.is_running
         if not loop_running:
@@ -93,25 +122,35 @@ def create_app(db_path: str | Path = DEFAULT_DB_PATH) -> FastAPI:
             )
         return {"status": "ok", "loop_running": True}
 
-    @app.post("/runs", status_code=202)
+    async def list_tools() -> list[ToolResponse]:
+        return [
+            ToolResponse(name=tool.name, description=tool.description)
+            for tool in app.state.agent_loop.tools.values()
+        ]
+
     async def create_run(body: CreateRunRequest) -> RunResponse:
         record = await app.state.store.create(body.goal)
         await app.state.bus.publish(
-            Event(kind=events.RUN_SUBMITTED, payload={"run_id": record.id})
+            Event(kind=RUN_SUBMITTED, payload={"run_id": record.id})
         )
         return _to_response(record)
 
-    @app.get("/runs")
     async def list_runs() -> list[RunResponse]:
         records = await app.state.store.list()
         return [_to_response(record) for record in records]
 
-    @app.get("/runs/{run_id}")
     async def get_run(run_id: str) -> RunResponse:
         record = await app.state.store.get(run_id)
         if record is None:
             raise HTTPException(status_code=404, detail="run not found")
         return _to_response(record)
+
+    app.add_api_route("/", index, methods=["GET"])
+    app.add_api_route("/health", health, methods=["GET"])
+    app.add_api_route("/tools", list_tools, methods=["GET"])
+    app.add_api_route("/runs", create_run, methods=["POST"], status_code=202)
+    app.add_api_route("/runs", list_runs, methods=["GET"])
+    app.add_api_route("/runs/{run_id}", get_run, methods=["GET"])
 
     return app
 

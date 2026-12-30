@@ -4,13 +4,22 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+
+def _divide(left: float, right: float) -> float:
+    return left / right
+
+
+def _power(left: float, right: float) -> float:
+    return left**right
+
+
 BINARY_OPERATORS: dict[type[ast.operator], Callable[[float, float], float]] = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
-    ast.Div: operator.truediv,
+    ast.Div: _divide,
     ast.Mod: operator.mod,
-    ast.Pow: operator.pow,
+    ast.Pow: _power,
 }
 UNARY_OPERATORS: dict[type[ast.unaryop], Callable[[float], float]] = {
     ast.UAdd: operator.pos,

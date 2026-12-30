@@ -113,22 +113,14 @@ class RunStore:
 
     async def list(self) -> list[RunRecord]:
         rows = await self._fetchall("SELECT * FROM runs ORDER BY seq")
-        records: list[RunRecord] = []
-        for row in rows:
-            steps = await self._load_steps(row["id"])
-            records.append(_record_from_row(row, steps))
-        return records
+        return await self._records_with_steps(rows)
 
     async def list_by_status(self, status: RunStatus) -> list[RunRecord]:
         rows = await self._fetchall(
             "SELECT * FROM runs WHERE status = ? ORDER BY seq",
             (status,),
         )
-        records: list[RunRecord] = []
-        for row in rows:
-            steps = await self._load_steps(row["id"])
-            records.append(_record_from_row(row, steps))
-        return records
+        return await self._records_with_steps(rows)
 
     async def mark_running(self, run_id: str) -> RunRecord:
         return await self._transition(
@@ -244,6 +236,11 @@ class RunStore:
         async with self._lock:
             return await asyncio.to_thread(self._select_steps, run_id)
 
+    async def _records_with_steps(self, rows: list[sqlite3.Row]) -> list[RunRecord]:
+        async with self._lock:
+            steps_by_run = await asyncio.to_thread(self._select_all_steps)
+        return [_record_from_row(row, steps_by_run.get(row["id"], ())) for row in rows]
+
     def _execute_sync(self, sql: str, params: tuple[object, ...]) -> None:
         self._conn.execute(sql, params)
         self._conn.commit()
@@ -261,6 +258,19 @@ class RunStore:
             "SELECT * FROM runs WHERE id = ?", (run_id,)
         ).fetchone()
 
+    def _select_all_steps(self) -> dict[str, tuple[RunStep, ...]]:
+        rows = self._conn.execute(
+            """
+            SELECT run_id, step_index, kind, tool_name, tool_input, output, error
+            FROM run_steps
+            ORDER BY run_id, step_index
+            """
+        ).fetchall()
+        grouped: dict[str, list[RunStep]] = {}
+        for row in rows:
+            grouped.setdefault(row["run_id"], []).append(_step_from_row(row))
+        return {run_id: tuple(steps) for run_id, steps in grouped.items()}
+
     def _select_steps(self, run_id: str) -> tuple[RunStep, ...]:
         rows = self._conn.execute(
             """
@@ -271,17 +281,7 @@ class RunStore:
             """,
             (run_id,),
         ).fetchall()
-        return tuple(
-            RunStep(
-                index=row["step_index"],
-                kind=row["kind"],
-                tool_name=row["tool_name"],
-                tool_input=row["tool_input"],
-                output=row["output"],
-                error=row["error"],
-            )
-            for row in rows
-        )
+        return tuple(_step_from_row(row) for row in rows)
 
     def _insert_step(self, run_id: str, step: RunStep) -> None:
         self._conn.execute(
@@ -312,6 +312,17 @@ class RunStore:
             (record.status, record.result, record.error, record.id),
         )
         self._conn.commit()
+
+
+def _step_from_row(row: sqlite3.Row) -> RunStep:
+    return RunStep(
+        index=row["step_index"],
+        kind=row["kind"],
+        tool_name=row["tool_name"],
+        tool_input=row["tool_input"],
+        output=row["output"],
+        error=row["error"],
+    )
 
 
 def _record_from_row(row: sqlite3.Row, steps: tuple[RunStep, ...]) -> RunRecord:

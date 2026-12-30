@@ -27,7 +27,7 @@ test: ## 运行全部成员的测试
 check: lint format-check test ## 先 lint 和格式检查，再测试
 
 serve: ## 启动 web-service，监听 http://127.0.0.1:8000
-	uv run --package web-service serve
+	@set -a; [ ! -f .env ] || . ./.env; set +a; uv run --package web-service serve
 
 build: ## 构建 shared 和 agents 的 sdist 和 wheel
 	rm -rf dist

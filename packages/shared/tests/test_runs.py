@@ -34,18 +34,28 @@ def test_create_get_and_list_runs(store: RunStore) -> None:
         first = await store.create("  计算 1 + 1  ")
         second = await store.create("现在几点")
 
+        await store.mark_running(first.id)
+        stepped = await store.append_step(
+            first.id,
+            kind="tool",
+            tool_name="calculate",
+            tool_input="1 + 1",
+            output="2",
+        )
         loaded = await store.get(first.id)
         missing = await store.get("missing")
         listed = await store.list()
         queued = await store.list_by_status(RunStatus.QUEUED)
 
-        assert loaded == first
+        assert loaded == stepped
         assert loaded is not None
         assert loaded.goal == "计算 1 + 1"
-        assert loaded.status == RunStatus.QUEUED
+        assert loaded.status == RunStatus.RUNNING
+        assert loaded.steps[0].output == "2"
         assert missing is None
         assert [item.id for item in listed] == [first.id, second.id]
-        assert [item.id for item in queued] == [first.id, second.id]
+        assert listed[0].steps[0].tool_name == "calculate"
+        assert [item.id for item in queued] == [second.id]
 
     asyncio.run(scenario())
 
