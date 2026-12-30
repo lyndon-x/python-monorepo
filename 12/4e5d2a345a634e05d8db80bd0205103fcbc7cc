@@ -1,0 +1,37 @@
+packages/agents/src/agents/loop.py
+  s_26c8e32232bac5::t_5b2b4ccfbd6fbe 116-124,127-131,133,150-169
+  s_26c8e32232bac5::t_45023b6a6059bf 170
+packages/agents/tests/test_loop.py
+  s_26c8e32232bac5::t_5b2b4ccfbd6fbe 2,6,344-416,418
+  s_26c8e32232bac5::t_5efe7d7dbd7196 417,419-420
+README.md
+  s_26c8e32232bac5::t_f83925cdff62db 53
+  s_26c8e32232bac5::t_5b2b4ccfbd6fbe 46,97,99
+apps/web_service/src/web_service/app.py
+  s_26c8e32232bac5::t_5b2b4ccfbd6fbe 8,57-84,112-166,190,195-196
+apps/web_service/tests/test_app.py
+  s_26c8e32232bac5::t_5b2b4ccfbd6fbe 2,8,10,170-178,181-182,185-186,191,194-195,199-203
+  s_26c8e32232bac5::t_ed69253d202dea 204-205
+Makefile
+  s_26c8e32232bac5::t_5b2b4ccfbd6fbe 3,24-27,31
+packages/agents/tests/test_model.py
+  s_26c8e32232bac5::t_5b2b4ccfbd6fbe 47-63
+packages/agents/src/agents/model.py
+  s_26c8e32232bac5::t_5b2b4ccfbd6fbe 57-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "124e5d2a345a634e05d8db80bd0205103fcbc7cc",
+  "prompts": {},
+  "sessions": {
+    "s_26c8e32232bac5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "81d976d0-caa7-4237-bfcc-2991626dafdf",
+        "model": "grok-4.7"
+      },
+      "human_author": "Lyndon <xianzhiwu@trip.com>"
+    }
+  }
+}
