@@ -113,18 +113,24 @@ class AgentLoop:
             )
             tool = self._tools.get(tool_name)
             if tool is None:
-                raise RuntimeError(f"unknown tool: {tool_name}")
+                observations.append(
+                    await self._record_tool_error(
+                        run_id,
+                        tool_name,
+                        tool_input,
+                        f"unknown tool: {tool_name}",
+                    )
+                )
+                continue
             try:
                 output = await asyncio.to_thread(tool.run, tool_input)
-            except Exception as exc:
-                await self._store.append_step(
-                    run_id,
-                    kind="tool",
-                    tool_name=tool_name,
-                    tool_input=tool_input,
-                    error=str(exc),
+            except Exception as exc:  # noqa: BLE001
+                observations.append(
+                    await self._record_tool_error(
+                        run_id, tool_name, tool_input, str(exc)
+                    )
                 )
-                raise
+                continue
             await self._store.append_step(
                 run_id,
                 kind="tool",
@@ -140,6 +146,27 @@ class AgentLoop:
                     error=None,
                 )
             )
+
+    async def _record_tool_error(
+        self,
+        run_id: str,
+        tool_name: str,
+        tool_input: str,
+        error: str,
+    ) -> Observation:
+        await self._store.append_step(
+            run_id,
+            kind="tool",
+            tool_name=tool_name,
+            tool_input=tool_input,
+            error=error,
+        )
+        return Observation(
+            tool_name=tool_name,
+            tool_input=tool_input,
+            output=None,
+            error=error,
+        )
 
     async def _fail_current_run(self, error: str) -> None:
         run_id = self._current_run_id

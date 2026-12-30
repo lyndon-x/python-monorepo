@@ -1,11 +1,13 @@
 import asyncio
+import os
 import time
 from pathlib import Path
 from typing import cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from web_service.app import create_app, main, resolve_db_path
+from web_service.app import create_app, load_env_file, main, resolve_db_path
 
 from shared import RunStore
 
@@ -165,21 +167,40 @@ def test_create_run_rejects_invalid_goal(
         assert response.status_code == 422
 
 
-def test_main_starts_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_main_loads_env_then_starts_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".env").write_text(
+        'RUNS_DB_PATH=from-file.db\nOPENAI_API_KEY="from-file"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OPENAI_API_KEY", "preset")
     called: dict[str, object] = {}
 
-    def fake_run(app: str, host: str, port: int) -> None:
-        called["app"] = app
+    def fake_run(app: object, host: str, port: int) -> None:
+        called["is_app"] = isinstance(app, FastAPI)
         called["host"] = host
         called["port"] = port
+        called["db_path"] = os.environ["RUNS_DB_PATH"]
+        called["api_key"] = os.environ["OPENAI_API_KEY"]
 
     monkeypatch.setattr("web_service.app.uvicorn.run", fake_run)
     main()
     assert called == {
-        "app": "web_service.app:app",
+        "is_app": True,
         "host": "127.0.0.1",
         "port": 8000,
+        "db_path": "from-file.db",
+        "api_key": "preset",
     }
+
+
+def test_load_env_file_returns_none_when_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert load_env_file() is None
 
 
 def test_resolve_db_path_prefers_explicit_value(
