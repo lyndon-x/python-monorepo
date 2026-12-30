@@ -1,5 +1,5 @@
 [project]
-name = "web-service"
+name = "web_service"
 version = "0.1.0"
 description = "提交和查询 Agent 任务的 HTTP 服务"
 requires-python = ">=3.13"

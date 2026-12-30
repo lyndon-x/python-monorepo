@@ -77,11 +77,11 @@ curl -sS http://127.0.0.1:8000/runs/<id>
 
 | 配置 | 作用 |
 | ---- | ---- |
-| `web-service` | 以调试方式启动 HTTP 服务，监听 `http://127.0.0.1:8000` |
+| `web_service` | 以调试方式启动 HTTP 服务，监听 `http://127.0.0.1:8000` |
 | `pytest: 当前文件` | 调试当前打开的测试文件 |
 | `pytest: 全部` | 调试全部测试 |
 
-调试 `web-service` 时，可在 `apps/web-service/src/web_service/app.py` 的请求处理函数，或 `packages/agents/src/agents/loop.py`、`packages/agents/src/agents/model.py` 里打断点，再向 `POST /runs` 提交任务。
+调试 `web_service` 时，可在 `apps/web_service/src/web_service/app.py` 的请求处理函数，或 `packages/agents/src/agents/loop.py`、`packages/agents/src/agents/model.py` 里打断点，再向 `POST /runs` 提交任务。
 
 ## ⌨️ 命令
 
@@ -96,7 +96,7 @@ curl -sS http://127.0.0.1:8000/runs/<id>
 | `make format-check` | 检查代码是否已按 ruff 格式化 |
 | `make test` | 运行全部成员的测试 |
 | `make check` | 先 lint 和格式检查，再测试 |
-| `make serve` | 启动 web-service，监听 `http://127.0.0.1:8000` |
+| `make serve` | 启动 web_service，监听 `http://127.0.0.1:8000` |
 | `make build` | 构建 `shared` 和 `agents` 的 sdist 和 wheel |
 | `make publish` | 把 `shared` 和 `agents` 发布到云效私人 PyPI |
 | `make clean` | 删除字节码和工具缓存 |
@@ -106,7 +106,7 @@ curl -sS http://127.0.0.1:8000/runs/<id>
 ```bash
 uv sync --all-packages
 uv run --all-packages pytest
-uv run --package web-service serve
+uv run --package web_service serve
 ```
 
 ## 📂 目录结构
@@ -114,7 +114,7 @@ uv run --package web-service serve
 ```
 .
 ├── apps/
-│   └── web-service/    HTTP 服务，提交任务并查询步骤和结果
+│   └── web_service/    HTTP 服务，提交任务并查询步骤和结果
 ├── packages/
 │   ├── shared/         任务、步骤、事件总线和 SQLite 存储
 │   └── agents/         模型、工具和 AgentLoop
@@ -128,11 +128,11 @@ uv run --package web-service serve
     └── settings.json   Python 解释器、测试，以及 Python / JSON / Markdown 格式化
 ```
 
-根项目是虚拟 workspace（`package = false`），成员匹配 `packages/*` 与 `apps/*`。依赖方向是 `web-service` → `agents` → `shared`。运行后生成的 `data/` 不进入版本控制。
+根项目是虚拟 workspace（`package = false`），成员匹配 `packages/*` 与 `apps/*`。依赖方向是 `web_service` → `agents` → `shared`。运行后生成的 `data/` 不进入版本控制。
 
 ## 🚢 发布
 
-库包是 `shared` 和 `agents`，当前版本分别是 `0.2.1` 和 `0.3.0`。`web-service` 是应用，不发布。私人仓库地址配在根 `pyproject.toml` 的 `packages-pypi`。在 `.env` 填入发布用户名和密码后执行：
+库包是 `shared` 和 `agents`，当前版本分别是 `0.2.1` 和 `0.3.0`。`web_service` 是应用，不发布。私人仓库地址配在根 `pyproject.toml` 的 `packages-pypi`。在 `.env` 填入发布用户名和密码后执行：
 
 ```bash
 make publish

@@ -7,7 +7,7 @@ members = [
     "agents",
     "python-monorepo",
     "shared",
-    "web-service",
+    "web_service",
 ]
 
 [[package]]
@@ -420,9 +420,9 @@ wheels = [
 ]
 
 [[package]]
-name = "web-service"
+name = "web_service"
 version = "0.1.0"
-source = { editable = "apps/web-service" }
+source = { editable = "apps/web_service" }
 dependencies = [
     { name = "agents" },
     { name = "fastapi" },

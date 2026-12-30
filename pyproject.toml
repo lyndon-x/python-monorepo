@@ -40,5 +40,5 @@ venv = ".venv"
 extraPaths = [
     "packages/shared/src",
     "packages/agents/src",
-    "apps/web-service/src",
+    "apps/web_service/src",
 ]

@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "web-service",
+      "name": "web_service",
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
