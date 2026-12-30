@@ -1,0 +1,33 @@
+pyproject.toml
+  s_26c8e32232bac5::t_fa5e65bfa07592 43
+Makefile
+  s_26c8e32232bac5::t_cef785d799959c 29-30
+.vscode/launch.json
+  s_26c8e32232bac5::t_4ac2758971c979 5
+README.md
+  s_26c8e32232bac5::t_1b0a886f3238fd 84
+  s_26c8e32232bac5::t_be45bd76a00dd1 117
+  s_26c8e32232bac5::t_4e4711e1bd4db3 131
+  s_26c8e32232bac5::t_045c4df804c366 109
+  s_26c8e32232bac5::t_df17a89c7a17bf 99
+  s_26c8e32232bac5::t_df16b193afc8e2 135
+  s_26c8e32232bac5::t_fd42796ba78d0b 80
+apps/web_service/pyproject.toml
+  s_26c8e32232bac5::t_47f1a7ea2803f8 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3186050f9c008839b61104311812d68bb56ed349",
+  "prompts": {},
+  "sessions": {
+    "s_26c8e32232bac5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "81d976d0-caa7-4237-bfcc-2991626dafdf",
+        "model": "grok-4.7"
+      },
+      "human_author": "Lyndon <xianzhiwu@trip.com>"
+    }
+  }
+}
